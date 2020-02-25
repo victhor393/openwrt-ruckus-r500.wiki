@@ -38,6 +38,8 @@ Pin header H4
 4. NC (blank)
 5. RXD
 
+Speed is 115200 baud. 8 data bits, 1 stop bit, no parity.
+
 Pins are at 3.3V logic level. Exercise caution while connecting through these pins, as your USB-serial adapter could power the board through its ESD diodes. This happens if you disconnect the power supply while having a USB-serial adapter connected, and might cause damage to the USB-serial IC.
 
 Switch port map:
@@ -63,3 +65,46 @@ GPIO pin map (incomplete):
 
 There are 2 74LV164A shift registers on board. These are probably being used as GPIO expanders, but I have not figured out how they are connected yet. These shift registers might be responsible for controlling the other LEDs on the board.
 
+This board has a u-boot with a slightly broken LZMA implementation that won't load images with a dictionary. So you need to generate images without dictionary.
+
+
+Installation instructions
+=========================
+
+This port has actually been developed and tested on a Xclaim Xi-3 AP, which is basically a "clone" (rebranded version) of the R500, with no USB port, a single LED visible on the outside (though the board does have all LEDs populated) and a different stock firmware.
+
+That is to say, this port _should_ work on the Xi-3 and the R500. It **will not** work on the R510, despite the similarities, as the hardware is very different.
+
+You will need to use the serial port to flash this image, as I have not reverse engineered the image header format fully, only enough to convince the bootloader to load the image.
+
+These instructions will overwrite the "main" image on the AP. This should still keep the stock firmware loaded on the "backup" image.
+
+First, a few preparations:
+
+1. Boot into the backup firmware image by pressing Ctrl-C on your terminal as soon as the bootloader prompts you to do so to stop autoboot. In the u-boot prompt, enter `bootid 2`, then `reset` to restart the board. It will now boot into the backup firmware image.
+2. Disable automatic firmware updates on the stock firmware. The stock firmware will attempt to reflash the other image if its MD5 hash doesn't match that of the latest version, so this is necessary to avoid erasing OpenWrt if you boot into the stock firmware.
+
+Then we need to back up our mtd partitions, especially so we don't lose ART by accident (doing so would render your AP pretty much useless). Alternatively, you can just use a SPI programmer to dump the flash. This is optional.
+
+1. Append the initramfs image with the "header.bin" file. This file contains the header necessary for the bootloader to correctly load the image. This can be done by using `cat header.bin openwrt-ath79-generic-ruckus_r500-initramfs-kernel.bin > initramfs-header.bin`
+2. Copy the resulting file to a TFTP server. Note that the device, by default, uses address `10.0.0.1` and expects a server at `10.0.0.5`, and a filename of `0100000A.img`.
+3. On the terminal connected to the device, stop the autoboot process and enter `tftpboot 0x88000000`. This command should load the image as described above at address `0x88000000`. We need to change the load address from the default, as the image is rather large. Otherwise, the uncompressed kernel image would, during the decompression process, overwrite the compressed image that we loaded into RAM, which causes the decompression to fail.
+4. Enter `bootlcl 0x88000000`. The board should load the image and boot into OpenWrt.
+5. Copy all `/dev/mtdblock*` files, first by copying them to a file, and then to another storage device, perhaps by using `scp` or any other file transfer tool. Note that, due to a workaround (more on that later), you will not be able to copy the "main" firmware image.
+6. Reboot the board. Hopefully it should still be operational...
+
+Now to the dangerous part - flashing the board.
+
+1. Append the header to the squashfs image (`openwrt-ath79-generic-ruckus_r500-squashfs-sysupgrade.bin`) with the process described on the previous section.
+2. Copy the file to your TFTP server, as on the previous section.
+3. On the terminal connected to your device, stop the autoboot process, and enter the following commands:
+    
+    **From now on, there is no turning back. Your board's flash will be erased and OpenWrt will be installed. Make sure you really want to do this before you proceed! Exercise caution while typing these commands, as you can brick your board if you erase u-boot or the ART**
+    * `erase nor0,4` - erases the "main" firmware partition on the flash
+    * `tftpboot 0x88000000` - loads an image from TFTP into the specified address
+    * `cp.b 0x88000000 0x9f800000 0x1800000` - copies the image we loaded into RAM to the "main" firmware partition in flash
+4. Once these commands are done, run `bootid 1` to select the "main" firmware image.
+5. Run the `reset` command.
+6. If everything has been done correctly, you should see the OpenWrt boot log scrolling past on your terminal.
+7. (optional) If your overlay isn't working (symptoms include jffs2 errors in the kernel log, overlay partition mounted as `tmpfs`, and the inability to save settings), run `mtd erase rootfs_data` to erase the overlay partition, then reboot the board. The overlay should work now.
+8. Have fun!
