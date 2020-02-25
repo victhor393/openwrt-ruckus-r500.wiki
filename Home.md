@@ -104,7 +104,7 @@ Then we need to back up our mtd partitions, especially so we don't lose ART by a
 3. On the terminal connected to the device, stop the autoboot process and enter `tftpboot 0x88000000`. This command should load the image as described above at address `0x88000000`. We need to change the load address from the default, as the image is rather large. Otherwise, the uncompressed kernel image would, during the decompression process, overwrite the compressed image that we loaded into RAM, which causes the decompression to fail.
 4. Enter `bootlcl 0x88000000`. The board should load the image and boot into OpenWrt.
 5. Copy all `/dev/mtdblock*` files, first by copying them to a file, and then to another storage device, perhaps by using `scp` or any other file transfer tool. Note that, due to a workaround (more on that later), you will not be able to copy the "main" firmware image.
-6. Reboot the board. Hopefully it should still be operational...
+6. Reboot the board.
 
 Now to the dangerous part - flashing the board.
 
