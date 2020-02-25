@@ -16,6 +16,8 @@ Hardware details
 * Switch: QCA8337
 * Infineon SLB9645 TPM
 
+Apparently, this device is codenamed "GD45 BLOODHOUND", or so it says on the board...
+
 MTD layout:
 
 ```
@@ -35,7 +37,7 @@ Pin header H4
 1. TXD
 2. GND
 3. VCC
-4. NC (blank)
+4. NC (key)
 5. RXD
 
 Speed is 115200 baud. 8 data bits, 1 stop bit, no parity.
@@ -105,6 +107,20 @@ Now to the dangerous part - flashing the board.
     * `cp.b 0x88000000 0x9f800000 0x1800000` - copies the image we loaded into RAM to the "main" firmware partition in flash
 4. Once these commands are done, run `bootid 1` to select the "main" firmware image.
 5. Run the `reset` command.
-6. If everything has been done correctly, you should see the OpenWrt boot log scrolling past on your terminal.
+6. If everything has been done correctly, you should see the OpenWrt kernel log scrolling past on your terminal.
 7. (optional) If your overlay isn't working (symptoms include jffs2 errors in the kernel log, overlay partition mounted as `tmpfs`, and the inability to save settings), run `mtd erase rootfs_data` to erase the overlay partition, then reboot the board. The overlay should work now.
 8. Have fun!
+
+
+Caveats
+=======
+
+* There's no way to reflash the stock firmware through TFTP, apparently (flashes successfully, but won't boot due to a kernel panic). Although my failures could be due to trying to load the R500 firmware into the Xi-3, their stock firmwares might not be compatible (I erased the stock firmware by accident and Ruckus doesn't have the Xi-3 images available for download).
+* I haven't fully reverse engineered the header format, so it's not possible to flash OpenWrt from the stock firmware at this time, as the Ruckus firmware updater checks if the image's checksum is correct before attempting to apply the update. Fortunately for me, u-boot doesn't check this!
+* There is a workaround to get OpenWrt to detect the root partition. See `target/linux/ath79/dts/qca9557_ruckus_r500.dts`. This workaround skips the image's header, so OpenWrt knows where to find the root partition.
+* OpenWrt doesn't generate valid images (i.e. with the header present) right now, hence why it has to be manually added.
+* The green "PWR", orange and green "2.4G" LEDs don't work. I suspect they are connected to one of the shift registers on the board, but I haven't figured out which pins are driving these shift registers.
+* Sysupgrade doesn't work.
+* Restoring configuration files doesn't work. As a workaround, you can restore them manually by extracting the archive on the root filesystem.
+* Only `eth1` is available on the switch configuration as a CPU interface.
+* TPM isn't functional in OpenWrt. I don't know how it's connected to the QCA9557.
