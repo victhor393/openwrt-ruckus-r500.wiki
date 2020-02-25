@@ -69,6 +69,17 @@ There are 2 74LV164A shift registers on board. These are probably being used as 
 
 This board has a u-boot with a slightly broken LZMA implementation that won't load images with a dictionary. So you need to generate images without dictionary.
 
+Header specifications (what I know so far):
+
+| Offset | Length | Function            |
+|--------|--------|---------------------|
+| 0x0    | 0x4    | "RCKS" magic string |
+| 0xC    | 0x4    | Kernel load address |
+| 0x2C   | 0xF    | Version string      |
+| 0x60   | 0x6    | Board model         |
+| 0x6C   | 0xF    | Version string      |
+
+Data starts at offset `0xA0`.
 
 Installation instructions
 =========================
