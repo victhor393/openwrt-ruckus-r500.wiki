@@ -135,3 +135,4 @@ Caveats
 * Restoring configuration files doesn't work. As a workaround, you can restore them manually by extracting the archive on the root filesystem.
 * Only `eth1` is available on the switch configuration as a CPU interface.
 * TPM isn't functional in OpenWrt. I don't know how it's connected to the QCA9557.
+* It's not possible to choose which image to boot from OpenWrt, it has to be done through the u-boot prompt.
