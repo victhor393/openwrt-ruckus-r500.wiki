@@ -5,6 +5,8 @@ This is a port of OpenWrt 19.07 for the Ruckus Wireless R500 enterprise wireless
 
 It's currently here in case someone else finds it useful, it cannot be merged upstream, as it's somewhat unfinished at the time of writing. However, it's very functional and most hardware features (including the wireless radios) work, so it should be somewhat usable. In fact, I use it as my AP every day...
 
+There is a more updated fork available at: https://github.com/dmascord/openwrt/tree/add_ruckus_r500
+
 Hardware details
 ================
 
@@ -71,13 +73,16 @@ This board has a u-boot with a slightly broken LZMA implementation that won't lo
 
 Header specifications (what I know so far):
 
-| Offset | Length | Function            |
-|--------|--------|---------------------|
-| 0x0    | 0x4    | "RCKS" magic string |
-| 0xC    | 0x4    | Kernel load address |
-| 0x2C   | 0xF    | Version string      |
-| 0x60   | 0x6    | Board model         |
-| 0x6C   | 0xF    | Version string      |
+| Offset | Length | Function             |
+|--------|--------|----------------------|
+| 0x0    | 0x4    | "RCKS" magic string  |
+| 0xA0   | 0x1    | Image offset address |
+| 0xC    | 0x4    | Kernel load address  |
+| 0x10   | 0x4    | Image size           |
+| 0x2C   | 0xF    | Version string       |
+| 0x60   | 0x6    | Board model          |
+| 0x7A   | 0xF    | Version string       |
+| 0x80   | 0x4    | Image load address   |
 
 Data starts at offset `0xA0`.
 
@@ -100,15 +105,16 @@ First, a few preparations:
 Then we need to back up our mtd partitions, especially so we don't lose ART by accident (doing so would render your AP pretty much useless). Alternatively, you can just use a SPI programmer to dump the flash. This is optional.
 
 1. Append the initramfs image with the "header.bin" file. This file contains the header necessary for the bootloader to correctly load the image. This can be done by using `cat header.bin openwrt-ath79-generic-ruckus_r500-initramfs-kernel.bin > initramfs-header.bin`
-2. Copy the resulting file to a TFTP server. Note that the device, by default, uses address `10.0.0.1` and expects a server at `10.0.0.5`, and a filename of `0100000A.img`.
-3. On the terminal connected to the device, stop the autoboot process and enter `tftpboot 0x88000000`. This command should load the image as described above at address `0x88000000`. We need to change the load address from the default, as the image is rather large. Otherwise, the uncompressed kernel image would, during the decompression process, overwrite the compressed image that we loaded into RAM, which causes the decompression to fail.
-4. Enter `bootlcl 0x88000000`. The board should load the image and boot into OpenWrt.
-5. Copy all `/dev/mtdblock*` files, first by copying them to a file, and then to another storage device, perhaps by using `scp` or any other file transfer tool. Note that, due to a workaround (more on that later), you will not be able to copy the "main" firmware image.
-6. Reboot the board.
+2. Change the size field of the header at offset 0x10 on the resulting file to its total size in bytes.
+3. Copy the resulting file to a TFTP server. Note that the device, by default, uses address `10.0.0.1` and expects a server at `10.0.0.5`, and a filename of `0100000A.img`.
+4. On the terminal connected to the device, stop the autoboot process and enter `tftpboot 0x88000000`. This command should load the image as described above at address `0x88000000`. We need to change the load address from the default, as the image is rather large. Otherwise, the uncompressed kernel image would, during the decompression process, overwrite the compressed image that we loaded into RAM, which causes the decompression to fail.
+5. Enter `bootlcl 0x88000000`. The board should load the image and boot into OpenWrt.
+6. Copy all `/dev/mtdblock*` files, first by copying them to a file, and then to another storage device, perhaps by using `scp` or any other file transfer tool. Note that, due to a workaround (more on that later), you will not be able to copy the "main" firmware image.
+7. Reboot the board.
 
 Now to the dangerous part - flashing the board.
 
-1. Append the header to the squashfs image (`openwrt-ath79-generic-ruckus_r500-squashfs-sysupgrade.bin`) with the process described on the previous section.
+1. Append the header to the squashfs image (`openwrt-ath79-generic-ruckus_r500-squashfs-sysupgrade.bin`) with the process described on the previous section. Make sure to change the size field as well.
 2. Copy the file to your TFTP server, as on the previous section.
 3. On the terminal connected to your device, stop the autoboot process, and enter the following commands:
     
