@@ -112,6 +112,8 @@ Then we need to back up our mtd partitions, especially so we don't lose ART by a
 6. Copy all `/dev/mtdblock*` files, first by copying them to a file, and then to another storage device, perhaps by using `scp` or any other file transfer tool. Note that, due to a workaround (more on that later), you will not be able to copy the "main" firmware image.
 7. Reboot the board.
 
+Additionally, you can boot an uncompressed initramfs image directly, without adding the header, using the "bootm" command.
+
 Now to the dangerous part - flashing the board.
 
 1. Append the header to the squashfs image (`openwrt-ath79-generic-ruckus_r500-squashfs-sysupgrade.bin`) with the process described on the previous section. Make sure to change the size field as well.
